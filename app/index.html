@@ -636,6 +636,18 @@ function cardRemedioAjustes(){const c=remCfg();const F=S.contaForm;if(!F.remHora
 /* contas que já tinham avisos ligados passam a receber o check-in às 10h (dá para mudar em Ajustes) */
 async function migrar10(){try{if(ls.get("migr10",false)||!S.perfil||S.perfil!=="ela"||!pushOk()||Notification.permission!=="granted")return;
   const sub=await assinaturaAtual();ls.set("migr10",true);if(!sub)return;ls.set("lembrete",{on:true,hora:"10:00"});await registrarAparelho("10:00");await enviarAgenda(true)}catch(e){}}
+/* ---------- caixinha de sugestões (pop-up) ---------- */
+function cardSugestao(){if(ls.get("sugestao-v1",false))return null;const F=S.contaForm;
+  const fechar=()=>{ls.set("sugestao-v1",true);render(true)};
+  const ta=h("textarea",{id:"sug-texto",maxlength:"2000",placeholder:"Ex.: um lembrete para beber água, um modo com letras maiores…",oninput:e=>{F.sug=e.target.value}});ta.value=F.sug||"";
+  return h("div",{class:"card"},h("h2",{text:"Que melhorias você quer no app?"}),
+    h("p",{class:"small",text:"Conta pra gente o que ajudaria no seu dia a dia. Pode ser qualquer ideia, grande ou pequena."}),
+    h("label",{class:"sr",for:"sug-texto",text:"Sua sugestão"}),ta,
+    h("div",{class:"row"},h("button",{class:"btn primary",disabled:F.sugOcupado||null,onclick:async()=>{const t=String(F.sug||"").trim();if(t.length<2){toast("Escreva sua ideia.");return}
+        F.sugOcupado=true;render(true);
+        try{const r=await rpc("abc_sugerir",{usuario:S.usuario||"",texto:t});if(r==="ok"||r==="muitas"){F.sug="";toast("Valeu! Sua ideia foi enviada.");fechar()}else toast("Escreva sua ideia.")}
+        catch(e){toast("Não consegui enviar agora. Tente de novo mais tarde.")}F.sugOcupado=false;render(true)}},F.sugOcupado?"Enviando…":"Enviar"),
+      h("button",{class:"btn ghost",onclick:fechar},"Agora não")))}
 /* ---------- aviso de novidades ---------- */
 function cardNovidades(){if(ls.get("novidades-v2",false))return null;const ela=S.perfil==="ela";
   const ok=()=>{ls.set("novidades-v2",true);render(true)};
@@ -727,7 +739,7 @@ function view(){
                  :{inicio:inicioParceiro,planner:telaPlanner,compras:telaCompras,historico:telaHistorico,padroes:telaPadroes,ajudar:telaAjudar,ajustes:telaAjustes};
   if(ela&&S.legado)telas.migrar=telaMigrar;
   const f=telas[S.view]||telas.inicio;
-  const pop=S.view==="inicio"?(cardNovidades()||cardInstalar()):null;
+  const pop=S.view==="inicio"?cardSugestao():null;
   return h("div",null,h("main",{class:"wrap"},avisoDb(),f()),nav(ela),pop?h("div",{class:"popfundo"},h("div",{class:"popup",role:"dialog","aria-modal":"true"},pop)):null);
 }
 function nav(ela){
@@ -874,10 +886,6 @@ function inicioEla(){
       h("p",{class:"muted",text:DIAS[agora.getDay()]+", "+agora.getDate()+" de "+MESES[agora.getMonth()]+" · "+pad2(agora.getHours())+":"+pad2(agora.getMinutes())}))),
     S.legado?h("div",{class:"card soft"},h("b",{text:"Novo: ative seu cadastro"}),h("p",{class:"small",text:"Leva um minuto. Você continua entrando com o mesmo código, e seus registros ficam protegidos."}),
       h("button",{class:"btn primary",style:"align-self:flex-start",onclick:()=>{S.lg=novoLg();go("migrar")}},"Ativar cadastro")):null,
-    (S.legado||S.usuario==="mariana")&&Date.now()<Date.parse("2026-11-27T03:00:00Z")&&!ls.get("aviso-cor-visto",false)?h("div",{class:"card soft"},
-      h("b",{text:"Novidade: escolha a cor do app"}),h("p",{class:"small",text:"Agora dá para mudar a cor do app (tem até bordô) e deixar claro ou escuro. Fica em Ajustes, no quadro Cor e aparência."}),
-      h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>{ls.set("aviso-cor-visto",true);go("ajustes")}},"Ir para Ajustes"),
-        h("button",{class:"btn ghost",onclick:()=>{ls.set("aviso-cor-visto",true);render(true)}},"Ok, entendi"))):null,
     cardRemedioHoje(),
     botaoEmergencia(),
     h("button",{class:"sos-btn",onclick:iniciarSOS},h("b",{text:"Guia para me acalmar"}),h("span",{text:"Um passo de cada vez para o corpo se acalmar"})),
